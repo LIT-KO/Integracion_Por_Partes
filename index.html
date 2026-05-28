@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Integración por Partes</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.3/math.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,600;1,300;1,600&family=Inconsolata:wght@300;400;500&family=Tenor+Sans&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0810;--card:#130f1e;--card2:#1a1428;--line:rgba(255,255,255,0.07);
+  --teal:#a855f7;--teal2:#c084fc;--teal3:#e9d5ff;
+  --ivory:#f0ebff;--muted:#4a3660;--soft:#9b7ec8;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--ivory);font-family:'Tenor Sans',sans-serif;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  background-size:200px;pointer-events:none;opacity:.6;}
+body::after{content:'';position:fixed;inset:0;z-index:0;
+  background:radial-gradient(ellipse 60% 45% at 5% 10%,rgba(168,85,247,.06) 0%,transparent 65%),
+    radial-gradient(ellipse 45% 55% at 95% 90%,rgba(100,50,160,.05) 0%,transparent 60%);
+  pointer-events:none;}
+.wrap{position:relative;z-index:1;max-width:740px;margin:0 auto;padding:0 22px 80px;}
+
+/* Header */
+.vignette{display:flex;flex-direction:column;align-items:center;padding:56px 0 44px;text-align:center;animation:fadeDown .7s ease both;}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-20px)}to{opacity:1;transform:translateY(0)}}
+.vig-symbol{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:80px;line-height:1;color:var(--teal);margin-bottom:14px;animation:glow 4s ease-in-out infinite alternate;}
+@keyframes glow{from{text-shadow:0 0 40px rgba(168,85,247,.2)}to{text-shadow:0 0 80px rgba(168,85,247,.5)}}
+.vig-title{font-family:'Cormorant Garamond',serif;font-size:clamp(26px,5vw,50px);font-weight:300;letter-spacing:.12em;text-transform:uppercase;line-height:1.1;}
+.vig-title em{font-style:italic;font-weight:600;color:var(--teal);}
+.divider{margin:16px auto;width:80px;height:1px;background:linear-gradient(90deg,transparent,var(--teal),transparent);}
+.vig-sub{font-family:'Inconsolata',monospace;font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:var(--muted);}
+.vig-formula{margin-top:14px;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:20px;color:var(--soft);}
+.vig-formula span{color:var(--teal2);}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:22px 24px;margin-bottom:12px;position:relative;overflow:hidden;animation:riseUp .5s ease both;}
+@keyframes riseUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent 10%,rgba(168,85,247,.4) 50%,transparent 90%);opacity:0;transition:opacity .4s;}
+.card:hover::before{opacity:1;}
+.card-label{font-family:'Inconsolata',monospace;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--muted);margin-bottom:11px;}
+
+/* Inputs de dos campos u / dv */
+.inputs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.int-field{display:flex;align-items:stretch;background:#080e18;border:1px solid rgba(255,255,255,.07);border-radius:3px;overflow:hidden;transition:border-color .25s;}
+.int-field:focus-within{border-color:rgba(168,85,247,.45);box-shadow:0 0 0 3px rgba(168,85,247,.06);}
+.int-sym{padding:0 12px;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:22px;color:var(--teal);border-right:1px solid rgba(255,255,255,.06);display:flex;align-items:center;user-select:none;flex-shrink:0;}
+.int-input{flex:1;padding:12px 13px;font-family:'Inconsolata',monospace;font-size:15px;color:var(--ivory);background:transparent;border:none;outline:none;width:100%;}
+.int-input::placeholder{color:var(--muted);font-size:12px;}
+.int-dx{padding:0 12px;font-family:'Cormorant Garamond',serif;font-style:italic;font-size:16px;color:rgba(168,85,247,.35);border-left:1px solid rgba(255,255,255,.06);display:flex;align-items:center;user-select:none;flex-shrink:0;}
+@media(max-width:520px){.inputs-grid{grid-template-columns:1fr;}}
+
+/* Hint */
+.hint{padding:9px 13px;border:1px solid rgba(168,85,247,.15);border-left:2px solid rgba(168,85,247,.4);border-radius:0 3px 3px 0;background:rgba(168,85,247,.04);font-family:'Inconsolata',monospace;font-size:12px;color:var(--teal2);line-height:2;margin-bottom:12px;}
+.hint strong{color:var(--teal);display:block;margin-bottom:2px;}
+
+/* Botones */
+.btn-row{display:flex;gap:8px;margin-top:13px;}
+.btn{flex:1;padding:13px;border:1px solid rgba(168,85,247,.35);border-radius:3px;background:rgba(168,85,247,.07);color:var(--teal2);font-family:'Tenor Sans',sans-serif;font-size:13px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;transition:all .25s;}
+.btn:hover{background:rgba(168,85,247,.14);border-color:rgba(168,85,247,.6);color:var(--teal3);box-shadow:0 4px 24px rgba(168,85,247,.12);}
+.btn:active{transform:scale(.997);}
+.btn.sec{border-color:var(--line);color:var(--soft);}
+.btn.sec:hover{background:rgba(255,255,255,.04);color:var(--ivory);}
+
+/* Ejemplos */
+.ej-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;}
+.ej-cat{font-family:'Inconsolata',monospace;font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin:8px 0 3px;width:100%;}
+.ej{padding:5px 11px;border:1px solid var(--line);border-radius:2px;font-family:'Inconsolata',monospace;font-size:11px;color:var(--soft);cursor:pointer;transition:all .2s;line-height:1.6;}
+.ej:hover{border-color:rgba(168,85,247,.35);color:var(--teal2);background:rgba(168,85,247,.05);}
+
+/* Pasos */
+.pasos-wrap{display:flex;flex-direction:column;gap:0;}
+.paso{margin-bottom:9px;border:1px solid var(--line);border-left:2px solid rgba(168,85,247,.25);border-radius:0 3px 3px 0;background:rgba(255,255,255,.015);overflow:hidden;opacity:0;transform:translateX(-10px);animation:slideR .32s ease forwards;}
+@keyframes slideR{to{opacity:1;transform:translateX(0)}}
+.paso.p-1{border-left-color:rgba(168,85,247,.55);}
+.paso.p-2{border-left-color:rgba(255,200,80,.6);background:rgba(255,200,80,.03);}
+.paso.p-3{border-left-color:rgba(168,85,247,.85);background:rgba(168,85,247,.05);}
+.paso.p-4{border-left-color:rgba(100,200,120,.6);background:rgba(100,200,120,.03);}
+.paso.p-5{border-left-color:rgba(168,85,247,.7);background:rgba(168,85,247,.06);}
+.paso.p-6{border-left-color:rgba(100,180,255,.5);background:rgba(100,180,255,.03);}
+.paso-head{display:flex;align-items:center;gap:10px;padding:8px 14px 7px;border-bottom:1px solid var(--line);}
+.paso-num{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:19px;color:rgba(168,85,247,.4);min-width:20px;line-height:1;}
+.paso-titulo{font-family:'Inconsolata',monospace;font-size:12px;color:var(--teal2);letter-spacing:.04em;}
+.paso.p-2 .paso-titulo{color:#e8c97a;}
+.paso.p-4 .paso-titulo{color:#80d0a0;}
+.paso.p-6 .paso-titulo{color:#80c0ff;}
+.paso-body{padding:11px 16px 13px;font-family:'Inconsolata',monospace;font-size:13px;color:var(--ivory);line-height:2.1;}
+.paso-body .fm{color:var(--teal2);}
+.paso-body .sub{color:var(--muted);font-size:11px;}
+.paso-body .ok{color:#80d0a0;}
+.paso-body .warn{color:#e8a070;}
+
+/* Tabla u/v */
+.uv-tabla{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 2px;}
+.uv-celda{padding:10px 14px;background:rgba(168,85,247,.04);border:1px solid rgba(168,85,247,.15);border-radius:3px;}
+.uv-cel-lbl{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:13px;color:var(--soft);margin-bottom:3px;}
+.uv-cel-val{font-family:'Inconsolata',monospace;font-size:14px;color:var(--teal2);word-break:break-all;}
+
+/* Resultado */
+.res-box{margin-top:4px;padding:22px 24px;border:1px solid rgba(168,85,247,.35);border-radius:3px;background:linear-gradient(135deg,rgba(168,85,247,.08),rgba(168,85,247,.02));animation:appear .4s ease;position:relative;overflow:hidden;}
+.res-box::before{content:'∫';position:absolute;right:16px;top:50%;transform:translateY(-50%);font-family:'Cormorant Garamond',serif;font-size:90px;color:rgba(168,85,247,.05);pointer-events:none;line-height:1;}
+@keyframes appear{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
+.res-etiq{font-family:'Inconsolata',monospace;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:rgba(168,85,247,.5);margin-bottom:9px;}
+.res-val{font-family:'Inconsolata',monospace;font-size:clamp(14px,2.5vw,20px);color:var(--teal);line-height:1.9;word-break:break-all;}
+.res-copy{margin-top:12px;padding-top:11px;border-top:1px solid rgba(168,85,247,.12);}
+.btn-copy{background:transparent;border:1px solid rgba(168,85,247,.3);color:var(--soft);padding:6px 14px;font-family:'Inconsolata',monospace;font-size:11px;letter-spacing:.1em;cursor:pointer;border-radius:2px;transition:all .2s;}
+.btn-copy:hover{border-color:rgba(168,85,247,.6);color:var(--teal2);background:rgba(168,85,247,.07);}
+
+/* Error */
+.error-box{padding:17px;border:1px solid rgba(200,80,80,.3);border-left:2px solid rgba(200,80,80,.6);border-radius:0 3px 3px 0;background:rgba(200,80,80,.05);font-family:'Inconsolata',monospace;font-size:13px;color:#d98080;line-height:2;}
+.error-box strong{display:block;font-weight:500;margin-bottom:5px;color:#e09090;}
+
+/* Historial */
+.hist-list{display:flex;flex-direction:column;gap:7px;max-height:200px;overflow-y:auto;}
+.hist-list::-webkit-scrollbar{width:3px;}.hist-list::-webkit-scrollbar-thumb{background:var(--line);border-radius:2px;}
+.hist-item{display:flex;gap:10px;align-items:center;padding:8px 12px;background:rgba(255,255,255,.02);border:1px solid var(--line);border-radius:2px;font-family:'Inconsolata',monospace;font-size:11px;cursor:pointer;transition:background .15s;}
+.hist-item:hover{background:rgba(168,85,247,.05);}
+.hist-f{color:var(--soft);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hist-sep{color:var(--teal);flex-shrink:0;}
+.hist-r{color:var(--ivory);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hist-empty{font-family:'Inconsolata',monospace;font-size:12px;color:var(--muted);text-align:center;padding:16px;}
+
+footer{text-align:center;padding:34px 0 0;font-family:'Inconsolata',monospace;font-size:11px;color:var(--muted);letter-spacing:.12em;border-top:1px solid var(--line);margin-top:14px;}
+footer em{color:var(--teal);font-style:normal;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="vignette">
+    <div class="vig-symbol">∫</div>
+    <div class="vig-title">Integración <em>por Partes</em></div>
+    <div class="divider"></div>
+    <div class="vig-sub">∫ u dv = uv − ∫ v du · Método ILATE</div>
+    <div class="vig-formula"><span>∫ u dv</span> = uv − <span>∫ v du</span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Ingresa u y dv por separado</div>
+    <div class="inputs-grid">
+      <div>
+        <div class="card-label" style="margin-bottom:6px">u =</div>
+        <div class="int-field">
+          <span class="int-sym">u</span>
+          <input class="int-input" type="text" id="uInput" placeholder="ej: 3*x" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div>
+        <div class="card-label" style="margin-bottom:6px">dv =</div>
+        <div class="int-field">
+          <input class="int-input" type="text" id="dvInput" placeholder="ej: sen(2*x)" autocomplete="off" spellcheck="false">
+          <span class="int-dx">dx</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hint">
+      <strong>Sintaxis aceptada:</strong>
+      sen(x) · cos(x) · tan(x) · e^x · exp(x) · ln(x) · x^2 · arctan(x) · arcsen(x)
+    </div>
+
+    <div class="btn-row">
+      <button class="btn" onclick="resolver()">Calcular →</button>
+      <button class="btn sec" onclick="limpiar()">Limpiar</button>
+    </div>
+
+    <div class="ej-grid">
+      <span class="ej-cat">Ejemplos — clic para cargar</span>
+      <span class="ej" onclick="cargar('3*x','sin(2*x)')">3x · sen(2x)</span>
+      <span class="ej" onclick="cargar('x','sin(x)')">x · sen(x)</span>
+      <span class="ej" onclick="cargar('x','cos(x)')">x · cos(x)</span>
+      <span class="ej" onclick="cargar('x','exp(x)')">x · eˣ</span>
+      <span class="ej" onclick="cargar('x^2','exp(x)')">x² · eˣ</span>
+      <span class="ej" onclick="cargar('x^2','sin(x)')">x² · sen(x)</span>
+      <span class="ej" onclick="cargar('x^2','exp(2*x)')">x² · e^(2x)</span>
+      <span class="ej" onclick="cargar('x','cos(2*x)')">x · cos(2x)</span>
+      <span class="ej" onclick="cargar('ln(x)','1')">ln(x)</span>
+      <span class="ej" onclick="cargar('x','ln(x)')">x · ln(x) — u=x, dv=ln(x)</span>
+      <span class="ej" onclick="cargar('arctan(x)','1')">arctan(x)</span>
+      <span class="ej" onclick="cargar('x','arctan(x)')">x · arctan(x)</span>
+      <span class="ej" onclick="cargar('x^2','cos(x)')">x² · cos(x)</span>
+    </div>
+  </div>
+
+  <div id="resultado"></div>
+
+  <div class="card" id="hist-card" style="display:none">
+    <div class="card-label">Historial</div>
+    <div class="hist-list" id="historial"></div>
+  </div>
+
+  <footer>Integración por Partes · Método ILATE &nbsp;·&nbsp; <em>Orlando Lara Mirus</em> &nbsp;·&nbsp; Cálculo Integral</footer>
+</div>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════
+// NORMALIZAR ENTRADA
+// ═══════════════════════════════════════════
+function norm(s) {
+  s = s.trim();
+  s = s.replace(/\bsen\s*\(/gi, 'sin(');
+  s = s.replace(/\bln\s*\(/g,   'log(');
+  s = s.replace(/\btg\s*\(/gi,  'tan(');
+  s = s.replace(/\barctan\s*\(/gi, 'atan(');
+  s = s.replace(/\barcsen\s*\(/gi, 'asin(');
+  s = s.replace(/\barcsin\s*\(/gi, 'asin(');
+  s = s.replace(/\barccos\s*\(/gi, 'acos(');
+  s = s.replace(/\be\^\(([^)]+)\)/g, (_, e) => 'exp(' + e.replace(/(\d)(x)/gi,'$1*$2') + ')');
+  s = s.replace(/\be\^(-?[\d]*\.?[\d]*x?)/g, (_, e) => { if(!e||e==='') return 'exp(x)'; return 'exp('+e.replace(/(\d)(x)/gi,'$1*$2')+')'; });
+  s = s.replace(/\s+/g,'');
+  s = s.replace(/(\d)(x)/gi,'$1*$2');
+  s = s.replace(/(\d)\(/g,'$1*(');
+  return s;
+}
+
+// ═══════════════════════════════════════════
+// DISPLAY: sin→sen, limpiar *
+// ═══════════════════════════════════════════
+function disp(s) {
+  return String(s)
+    .replace(/\bsin\b/g,'sen')
+    .replace(/\batan\b/g,'arctan')
+    .replace(/\basin\b/g,'arcsen')
+    .replace(/\bacos\b/g,'arccos')
+    .replace(/\bexp\(/g,'e^(')
+    .replace(/\blog\(/g,'ln(')
+    .replace(/\*/g,'·')
+    .replace(/\s+/g,'');
+}
+
+// ═══════════════════════════════════════════
+// FRACCIONES
+// ═══════════════════════════════════════════
+function toFrac(n) {
+  if (!isFinite(n)) return null;
+  if (Math.abs(n - Math.round(n)) < 1e-9) return { n: Math.round(n), d: 1 };
+  for (let d=2; d<=48; d++) {
+    const p = Math.round(n*d);
+    if (Math.abs(p/d - n) < 1e-9) return { n:p, d };
+  }
+  return null;
+}
+function fracStr(n) {
+  const f = toFrac(n);
+  if (!f) return n.toFixed(4);
+  return f.d===1 ? String(f.n) : f.n+'/'+f.d;
+}
+function fmtCoef(n, func) {
+  const clean = disp(func);
+  const f = toFrac(n);
+  if (!f) return n.toFixed(4)+'·'+clean;
+  const {n:num,d} = f;
+  if (num===0) return '0';
+  const sign = num<0?'−':'';
+  const an = Math.abs(num);
+  const frac = d===1 ? (an===1?'':String(an)) : an+'/'+d;
+  return frac==='' ? sign+clean : sign+frac+'·'+clean;
+}
+
+// ═══════════════════════════════════════════
+// DERIVAR
+// ═══════════════════════════════════════════
+function derivar(expr) {
+  try {
+    return math.simplify(math.derivative(math.parse(norm(expr)),'x')).toString();
+  } catch(e) { return null; }
+}
+
+// ═══════════════════════════════════════════
+// MOTOR DE INTEGRACIÓN NUMÉRICA
+// ═══════════════════════════════════════════
+const FORMAS = [
+  { id:'sin_ax', test:(x,a)=>Math.sin(a*x), intFn:(a)=>`-(1/${a})*cos(${a}*x)`, dispFn:(k,a)=>fmtCoef(-k/a, a===1?'cos(x)':`cos(${a}x)`) },
+  { id:'cos_ax', test:(x,a)=>Math.cos(a*x), intFn:(a)=>`(1/${a})*sin(${a}*x)`,  dispFn:(k,a)=>fmtCoef(k/a,  a===1?'sin(x)':`sin(${a}x)`) },
+  { id:'tan_ax', test:(x,a)=>Math.tan(a*x), intFn:(a)=>`-(1/${a})*log(cos(${a}*x))`, dispFn:(k,a)=>fmtCoef(-k/a, a===1?'ln|cos(x)|':`ln|cos(${a}x)|`) },
+  { id:'exp_ax', test:(x,a)=>Math.exp(a*x), intFn:(a)=>`(1/${a})*exp(${a}*x)`,  dispFn:(k,a)=>fmtCoef(k/a,  a===1?'e^x':`e^(${a}x)`) },
+  { id:'xn',     test:(x,a)=>Math.pow(x,a), intFn:(a)=>`(1/${a+1})*x^${a+1}`,   dispFn:(k,a)=>fmtCoef(k/(a+1), a===1?'x²':`x^${a+1}`) },
+  { id:'lnx',    test:(x,_)=>Math.log(x),   intFn:(_)=>`x*log(x)-x`,             dispFn:(k,_)=>{ const t=fmtCoef(k,'x·ln(x)'); const t2=fmtCoef(k,'x'); return t+' − '+t2; } },
+  { id:'atan_x', test:(x,_)=>Math.atan(x),  intFn:(_)=>`x*atan(x)-0.5*log(1+x^2)`, dispFn:(k,_)=>fmtCoef(k,'x·arctan(x) − ½·ln(1+x²)') },
+  { id:'asin_x', test:(x,_)=>Math.asin(x),  intFn:(_)=>`x*asin(x)+sqrt(1-x^2)`, dispFn:(k,_)=>fmtCoef(k,'x·arcsen(x) + √(1−x²)') },
+  { id:'const',  test:(x,_)=>1,             intFn:(_)=>`x`,                       dispFn:(k,_)=>fmtCoef(k,'x') },
+];
+const A_VALS = [0.5,1,2,3,4,-1,-2];
+
+function detectar(exprStr) {
+  const evalF = x => { try { return math.evaluate(exprStr,{x}); } catch(_){return NaN;} };
+  const xs = [0.6,1.1,1.7,2.4,3.1];
+  for (const forma of FORMAS) {
+    const aList = ['lnx','atan_x','asin_x','const'].includes(forma.id) ? [1] : A_VALS;
+    for (const a of aList) {
+      if (forma.id==='xn'&&(a===0||a<0)) continue;
+      const pts = forma.id==='asin_x' ? [0.1,0.3,0.5,0.7,0.9] : xs;
+      try {
+        const ratios = pts.map(x=>{ const g=forma.test(x,a); return Math.abs(g)>1e-9?evalF(x)/g:NaN; }).filter(isFinite);
+        if (ratios.length<3) continue;
+        const mn=Math.min(...ratios),mx=Math.max(...ratios);
+        if (mx-mn<1e-6 && Math.abs(ratios[0])>1e-12) return {k:ratios[0],forma,a};
+      } catch(_){}
+    }
+  }
+  return null;
+}
+
+function integrarExpr(exprStr) {
+  const e = exprStr.trim();
+  if (!e.includes('x')) {
+    try {
+      const val=math.evaluate(e);
+      if (isFinite(val)&&!isNaN(val)) return { expr:`(${fracStr(val)})*x`, display:fmtCoef(val,'x') };
+    } catch(_){}
+    return null;
+  }
+  if (e==='1') return { expr:'x', display:'x' };
+  const det = detectar(e);
+  if (!det) return null;
+  const {k,forma,a} = det;
+  return { expr:`(${fracStr(k)})*(${forma.intFn(a)})`, display:forma.dispFn(k,a) };
+}
+
+// ═══════════════════════════════════════════
+// u·v DISPLAY NUMÉRICO
+// ═══════════════════════════════════════════
+const FORMAS_UV = [
+  { test:(x,a)=>x*Math.cos(a*x),     lbl:(a)=>a===1?'x·cos(x)':`x·cos(${a}x)` },
+  { test:(x,a)=>x*Math.sin(a*x),     lbl:(a)=>a===1?'x·sin(x)':`x·sin(${a}x)` },
+  { test:(x,a)=>x*Math.exp(a*x),     lbl:(a)=>a===1?'x·e^x':`x·e^(${a}x)` },
+  { test:(x,a)=>x*x*Math.cos(a*x),   lbl:(a)=>a===1?'x²·cos(x)':`x²·cos(${a}x)` },
+  { test:(x,a)=>x*x*Math.sin(a*x),   lbl:(a)=>a===1?'x²·sin(x)':`x²·sin(${a}x)` },
+  { test:(x,a)=>x*x*Math.exp(a*x),   lbl:(a)=>a===1?'x²·e^x':`x²·e^(${a}x)` },
+  { test:(x,a)=>x*x*x*Math.cos(a*x), lbl:(a)=>a===1?'x³·cos(x)':`x³·cos(${a}x)` },
+  { test:(x,a)=>x*x*x*Math.sin(a*x), lbl:(a)=>a===1?'x³·sin(x)':`x³·sin(${a}x)` },
+  { test:(x,a)=>x*x*x*Math.exp(a*x), lbl:(a)=>a===1?'x³·e^x':`x³·e^(${a}x)` },
+  { test:(x,a)=>Math.pow(x,a),        lbl:(a)=>a===1?'x':`x^${a}` },
+  { test:(x,_)=>x*Math.log(x),        lbl:(_)=>'x·ln(x)' },
+  { test:(x,_)=>x*x*Math.log(x),      lbl:(_)=>'x²·ln(x)' },
+  { test:(x,_)=>Math.atan(x),         lbl:(_)=>'arctan(x)' },
+  { test:(x,_)=>x*Math.atan(x),       lbl:(_)=>'x·arctan(x)' },
+  { test:(x,_)=>Math.log(x),          lbl:(_)=>'ln(x)' },
+];
+
+function fmtUV(uStr, vExpr) {
+  const prodStr=`(${uStr})*(${vExpr})`;
+  const evalP=x=>{ try{return math.evaluate(prodStr,{x});}catch(_){return NaN;} };
+  const xs=[0.7,1.1,1.8,2.5,3.3];
+  const aVals=[0.5,1,2,3];
+  for (const forma of FORMAS_UV) {
+    const noA=['arctan','ln(x)','x·ln','x²·ln','x·arctan'].some(k=>forma.lbl(1).includes(k));
+    const aList = noA ? [1] : aVals;
+    for (const a of aList) {
+      try {
+        const ratios=xs.map(x=>{ const g=forma.test(x,a); return Math.abs(g)>1e-9?evalP(x)/g:NaN; }).filter(isFinite);
+        if (ratios.length<3) continue;
+        const mn=Math.min(...ratios),mx=Math.max(...ratios);
+        if (mx-mn<1e-6&&Math.abs(ratios[0])>1e-12) return fmtCoef(ratios[0], disp(forma.lbl(a)));
+      } catch(_){}
+    }
+  }
+  return disp(uStr)+'·('+disp(vExpr)+')';
+}
+
+function combinar(uvDisp, intRestDisp) {
+  const t=intRestDisp.trim();
+  return (t.startsWith('−')||t.startsWith('-'))
+    ? uvDisp+' + '+t.replace(/^[−\-]\s*/,'')
+    : uvDisp+' − '+t;
+}
+
+// ═══════════════════════════════════════════
+// HISTORIAL
+// ═══════════════════════════════════════════
+const historial=[];
+function guardar(u,dv,res) {
+  historial.unshift({u,dv,res});
+  const el=document.getElementById('historial');
+  const card=document.getElementById('hist-card');
+  card.style.display='block';
+  el.innerHTML=historial.slice(0,8).map(h=>
+    `<div class="hist-item" onclick="cargar('${h.u.replace(/'/g,"\\'")}','${h.dv.replace(/'/g,"\\'")}')">
+      <span class="hist-f">∫(${disp(h.u)})(${disp(h.dv)})dx</span>
+      <span class="hist-sep">→</span>
+      <span class="hist-r">${h.res}</span>
+    </div>`
+  ).join('');
+}
+
+function cargar(u,dv) {
+  document.getElementById('uInput').value=u;
+  document.getElementById('dvInput').value=dv;
+}
+function limpiar() {
+  document.getElementById('uInput').value='';
+  document.getElementById('dvInput').value='';
+  document.getElementById('resultado').innerHTML='';
+}
+
+// ═══════════════════════════════════════════
+// COPIAR
+// ═══════════════════════════════════════════
+function copiar(txt) {
+  navigator.clipboard.writeText(txt).then(()=>{
+    const b=document.getElementById('btn-copiar');
+    if(b){b.textContent='✓ Copiado';setTimeout(()=>{b.textContent='Copiar resultado';},1500);}
+  }).catch(_=>{});
+}
+
+// ═══════════════════════════════════════════
+// RESOLVER
+// ═══════════════════════════════════════════
+function resolver() {
+  const uRaw  = norm(document.getElementById('uInput').value.trim());
+  const dvRaw = norm(document.getElementById('dvInput').value.trim());
+  const out   = document.getElementById('resultado');
+
+  if (!uRaw||!dvRaw) {
+    out.innerHTML='<div class="error-box"><strong>⚠ Campo vacío</strong>Ingresa u y dv.</div>';
+    return;
+  }
+
+  // du
+  const duStr=derivar(uRaw);
+  if (!duStr) {
+    out.innerHTML=`<div class="error-box"><strong>⚠ Error</strong>No se pudo derivar u = ${disp(uRaw)}</div>`;
+    return;
+  }
+
+  // v = ∫dv
+  const vRes=integrarExpr(dvRaw);
+  if (!vRes) {
+    out.innerHTML=`<div class="error-box"><strong>⚠ Error</strong>No se pudo integrar dv = ${disp(dvRaw)}<br><span style="font-size:11px">Funciones soportadas: sen/cos/tan(ax), e^(ax), x^n, ln(x), arctan(x)</span></div>`;
+    return;
+  }
+  const vExpr=vRes.expr, vDisplay=disp(vRes.display);
+
+  // u·v display
+  const uvDisplay=disp(fmtUV(uRaw,vExpr));
+
+  // integrando restante v·du
+  let simpInt=`(${vExpr})*(${duStr})`;
+  try{ simpInt=math.simplify(simpInt).toString(); }catch(_){}
+  const integrandoDisp=disp(simpInt);
+
+  // ∫ v·du
+  const intRest=integrarExpr(simpInt);
+
+  const duDisplay=disp(duStr);
+  const uDisplay=disp(uRaw);
+  const dvDisplay=disp(dvRaw);
+
+  let pasos='<div class="pasos-wrap">';
+  let n=0;
+
+  // Paso 1
+  pasos+=paso(++n,'p-1','Asignación de variables — ILATE','',
+    `<div class="uv-tabla">
+      <div class="uv-celda"><div class="uv-cel-lbl">u =</div><div class="uv-cel-val">${uDisplay}</div></div>
+      <div class="uv-celda"><div class="uv-cel-lbl">dv =</div><div class="uv-cel-val">${dvDisplay} dx</div></div>
+    </div>`);
+
+  // Paso 2
+  pasos+=paso(++n,'p-2','Calcular du y v','',
+    `<div class="uv-tabla">
+      <div class="uv-celda"><div class="uv-cel-lbl">du =</div><div class="uv-cel-val">${duDisplay} dx</div></div>
+      <div class="uv-celda"><div class="uv-cel-lbl">v =</div><div class="uv-cel-val">${vDisplay}</div></div>
+    </div>`);
+
+  // Paso 3
+  pasos+=paso(++n,'p-3','Aplicar ∫ u dv = u·v − ∫ v du','',
+    `<div class="fm">(${uDisplay})·(${vDisplay}) − ∫ (${vDisplay})(${duDisplay}) dx</div>
+     <div class="fm">${uvDisplay} − ∫ ${integrandoDisp} dx</div>`);
+
+  if (intRest) {
+    const intRestDisp=disp(intRest.display);
+    const finalDisplay=disp(combinar(uvDisplay,intRestDisp));
+
+    // Paso 4
+    pasos+=paso(++n,'p-4','Resolver la integral restante','',
+      `<div class="fm">∫ ${integrandoDisp} dx = ${intRestDisp}</div>`);
+
+    // Paso 5
+    pasos+=paso(++n,'p-5','Resultado final','',
+      `<div class="fm">${uvDisplay} − (${intRestDisp})</div>
+       <div class="fm" style="font-size:15px;margin-top:6px;color:var(--teal)">${finalDisplay} + C</div>`);
+
+    // Verificación
+    let verHTML='';
+    try {
+      const resExpr=`(${uRaw})*(${vExpr})-(${intRest.expr})`;
+      const derivRes=math.simplify(math.derivative(math.parse(resExpr),'x')).toString();
+      const xs=[0.5,1.2,2.1,3.0];
+      let ok=true;
+      for(const x of xs){
+        const orig=math.evaluate(`(${uRaw})*(${dvRaw})`,{x});
+        const der=math.evaluate(derivRes,{x});
+        if(Math.abs(orig-der)>0.01*Math.max(1,Math.abs(orig))){ok=false;break;}
+      }
+      verHTML=ok
+        ? `<div class="ok">✓ Verificado: d/dx(resultado) = ${dvDisplay}·${uDisplay}</div>`
+        : `<div class="warn">⚠ Verificar manualmente — la integral restante puede necesitar más pasos.</div>`;
+    } catch(_){}
+
+    if (verHTML) pasos+=paso(++n,'p-6','Verificación numérica','',verHTML);
+
+    pasos+='</div>';
+
+    const resultTxt=finalDisplay+' + C';
+    out.innerHTML=pasos+`
+      <div class="res-box">
+        <div class="res-etiq">∫ ${uDisplay} · ${dvDisplay} dx =</div>
+        <div class="res-val">${resultTxt}</div>
+        <div class="res-copy"><button class="btn-copy" id="btn-copiar" onclick="copiar('${resultTxt.replace(/'/g,"\\'")}')">Copiar resultado</button></div>
+      </div>`;
+
+    guardar(uRaw,dvRaw,resultTxt);
+
+  } else {
+    const parcial=`${uvDisplay} − ∫ ${integrandoDisp} dx`;
+    pasos+=paso(++n,'p-4','Resultado parcial','',
+      `<div class="warn" style="margin-bottom:6px">La integral restante requiere resolverse manualmente.</div>
+       <div class="fm">${parcial} + C</div>`);
+    pasos+='</div>';
+
+    out.innerHTML=pasos+`
+      <div class="res-box">
+        <div class="res-etiq">∫ ${uDisplay} · ${dvDisplay} dx =</div>
+        <div class="res-val">${parcial} + C</div>
+      </div>`;
+
+    guardar(uRaw,dvRaw,parcial+' + C');
+  }
+
+  out.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function paso(n, cls, titulo, op, cuerpo) {
+  return `<div class="paso ${cls}" style="animation-delay:${((n-1)*0.08).toFixed(2)}s">
+    <div class="paso-head">
+      <div class="paso-num">${n}</div>
+      <div class="paso-titulo">${titulo}</div>
+    </div>
+    <div class="paso-body">${cuerpo}</div>
+  </div>`;
+}
+
+document.addEventListener('keydown', e=>{ if(e.key==='Enter') resolver(); });
+</script>
+</body>
+</html>
